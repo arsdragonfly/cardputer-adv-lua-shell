@@ -487,6 +487,7 @@ dependencies = [
  "ariel-os",
  "ariel-os-boards",
  "embassy-sync 0.8.0",
+ "embedded-graphics",
  "esp-hal",
  "lcd-async",
  "tca8418-rs",
