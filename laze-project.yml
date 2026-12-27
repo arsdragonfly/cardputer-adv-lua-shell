@@ -1,0 +1,11 @@
+imports:
+  - path: ../ariel-os
+    symlink: true
+
+apps:
+  - name: cardputer-adv-lua-shell
+    context:
+      - m5stack-cardputer-adv
+    selects:
+      - has_buttons
+      - has_i2c_bus
