@@ -29,6 +29,8 @@ use lcd_async::{
     raw_framebuf::RawFrameBuf,
 };
 
+mod term;
+
 // ST7789V2 1.14" 240x135 LCD (uses SPI2 when `spi` feature is enabled).
 // Note: `bl_and_rgb_pwr` (GPIO38) also enables power to the Stamp-S3A WS2812 RGB LED.
 ariel_os::hal::define_peripherals!(DisplayPeripherals {
