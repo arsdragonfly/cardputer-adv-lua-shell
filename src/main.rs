@@ -31,9 +31,7 @@ use lcd_async::{
 
 use crate::term::{
     TestTerminal,
-    GRID_SIZE
-}
-    ;
+};
 
 use vte::{Params, Parser, Perform};
 
@@ -257,7 +255,7 @@ async fn run_lcd(peripherals: DisplayPeripherals) -> Result<!, AnyErr> {
         .show_raw_data(0, 0, WIDTH as u16, HEIGHT as u16, frame_buffer)
         .await?;
     bl.set_high();
-    let mut term = TestTerminal::<GRID_SIZE>::new();
+    let mut term = TestTerminal::<40, 12, 6, 10>::new();
     let mut state_machine = Parser::new();
     state_machine.advance(&mut term, "Hello World!".as_bytes());
     let mut time: usize = 0;

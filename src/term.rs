@@ -10,46 +10,47 @@ use embedded_graphics::{
 };
 use embedded_hal::digital::OutputPin;
 use heapless::String;
-use lcd_async::{Display, interface, models::Model, raw_framebuf::RawFrameBuf};
+use lcd_async::{Display, interface, models::Model, raw_framebuf::{RawBufferBackendMut, RawFrameBuf}};
 use vte::*;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Grid<const N: usize> {
-    ch: [u16; N],
-    colors: [u8; N],
-    flags: [u8; N],
+pub struct Grid<const COLS: usize, const ROWS: usize> {
+    ch: [[u16; COLS]; ROWS],
+    colors: [[u8; COLS]; ROWS],
+    flags: [[u8; COLS]; ROWS],
 }
 
-pub const GRID_WIDTH: usize = 40;
-pub const GRID_WIDTH_BYTES: usize = GRID_WIDTH * 2;
-pub const GRID_HEIGHT: usize = 12;
-pub const GRID_SIZE: usize = GRID_WIDTH * GRID_HEIGHT;
+struct OwnedLineFrameBuffer<const COLS: usize, const FONTW: usize, const FONTH: usize>([[[[u8; 2]; FONTW]; COLS]; FONTH]);
 
-pub const FONT_WIDTH: usize = 6;
-pub const FONT_HEIGHT: usize = 10;
-pub const LINE_FRAME_SIZE: usize = GRID_WIDTH * FONT_WIDTH * FONT_HEIGHT * 2;
+impl<const COLS: usize, const FONTW: usize, const FONTH: usize> RawBufferBackendMut for OwnedLineFrameBuffer<COLS, FONTW, FONTH> {
+    fn as_mut_u8_slice(&mut self) -> &mut [u8] {
+        self.0.as_flattened_mut().as_flattened_mut().as_flattened_mut()
+    }
 
-static LINE_FRAME_BUFFER: StaticCell<[u8; LINE_FRAME_SIZE]> = StaticCell::new();
+    fn as_u8_slice(&self) -> &[u8] {
+        self.0.as_flattened().as_flattened().as_flattened()
+    }
 
-pub struct TestTerminal<const N: usize> {
-    grid: Grid<N>,
+    fn u8_len(&self) -> usize {
+        2 * FONTW * COLS * FONTH
+    }
+}
+
+pub struct TestTerminal<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> {
+    grid: Grid<COLS, ROWS>,
     index: usize,
-    line_frame_buffer: RawFrameBuf<Rgb565, &'static mut [u8]>,
+    line_frame_buffer: RawFrameBuf<Rgb565, OwnedLineFrameBuffer<COLS, FONTW, FONTH>>,
 }
 
-impl<const N: usize> TestTerminal<N> {
-    pub fn new() -> TestTerminal<N> {
-        let line_frame_buffer = LINE_FRAME_BUFFER.init_with(|| [0; LINE_FRAME_SIZE]);
-        let line_frame_buffer = RawFrameBuf::new(
-            line_frame_buffer.as_mut_slice(),
-            GRID_WIDTH * FONT_WIDTH,
-            FONT_HEIGHT,
-        );
+impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> TestTerminal<COLS, ROWS, FONTW, FONTH> {
+    pub fn new() -> TestTerminal<COLS, ROWS, FONTW, FONTH> {
+        let line_frame_buffer = OwnedLineFrameBuffer([[[[0; 2]; FONTW]; COLS]; FONTH]);
+        let line_frame_buffer = RawFrameBuf::new(line_frame_buffer, COLS * FONTW, FONTH);
         TestTerminal {
             grid: Grid {
-                ch: [0; N],
-                colors: [0; N],
-                flags: [0; N],
+                ch: [[0; COLS]; ROWS],
+                colors: [[0; COLS]; ROWS],
+                flags: [[0; COLS]; ROWS],
             },
             index: 0,
             line_frame_buffer,
@@ -63,27 +64,24 @@ impl<const N: usize> TestTerminal<N> {
         RST: OutputPin,
     {
         let style = MonoTextStyle::new(&FONT_6X10, Rgb565::WHITE);
-        for i in 0..GRID_HEIGHT {
+        for i in 0..ROWS {
             self.line_frame_buffer.clear(Rgb565::BLACK);
-            let mut remapped_slice: [u16; GRID_WIDTH] = [0; GRID_WIDTH];
-            for j in 0..GRID_WIDTH {
-                let c = self.grid.ch[i * GRID_WIDTH + j];
-                remapped_slice[j] = if c == 0 { ' ' as u16 } else { c };
+            // remap to avoid NUL displaying as ?
+            let mut remapped: [u16; COLS] = [0; COLS];
+            for j in 0..COLS {
+                let c = self.grid.ch[i][j];
+                remapped[j] = if c == 0 { ' ' as u16 } else { c };
+                let s = heapless::String::<4>::from_utf16(&remapped[j..j+1]).unwrap();
+                Text::with_baseline(s.as_str(), Point::new((j * FONTW) as i32, 0), style, Baseline::Top)
+                    .draw(&mut self.line_frame_buffer)
+                    .unwrap();
             }
-            let s = String::<GRID_WIDTH_BYTES>::from_utf16(
-                &remapped_slice,
-            )
-            .unwrap();
-            info!("{} {}", i, s.as_str());
-            Text::with_baseline(s.as_str(), Point::new(0, 0), style, Baseline::Top)
-                .draw(&mut self.line_frame_buffer)
-                .unwrap();
             display
                 .show_raw_data(
                     0,
-                    (i * FONT_HEIGHT) as u16,
-                    (GRID_WIDTH * FONT_WIDTH) as u16,
-                    FONT_HEIGHT as u16,
+                    (i * FONTH) as u16,
+                    (COLS * FONTW) as u16,
+                    FONTH as u16,
                     self.line_frame_buffer.as_bytes(),
                 )
                 .await
@@ -92,12 +90,12 @@ impl<const N: usize> TestTerminal<N> {
     }
 }
 
-impl<const N: usize> Perform for TestTerminal<N> {
+impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> Perform for TestTerminal<COLS, ROWS, FONTW, FONTH> {
     fn print(&mut self, c: char) {
-        self.grid.ch[self.index] = u16::try_from(c).unwrap_or(char::REPLACEMENT_CHARACTER as u16);
+        self.grid.ch[self.index / COLS][self.index % COLS] = u16::try_from(c).unwrap_or(char::REPLACEMENT_CHARACTER as u16);
         self.index += 1;
-        if self.index >= GRID_WIDTH * GRID_HEIGHT {
-            self.index -= GRID_WIDTH * GRID_HEIGHT
+        if self.index >= COLS * ROWS {
+            self.index -= COLS * ROWS
         }
     }
 
