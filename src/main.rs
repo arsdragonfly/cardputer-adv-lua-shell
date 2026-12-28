@@ -29,6 +29,14 @@ use lcd_async::{
     raw_framebuf::RawFrameBuf,
 };
 
+use crate::term::{
+    TestTerminal,
+    GRID_SIZE
+}
+    ;
+
+use vte::{Params, Parser, Perform};
+
 mod term;
 
 // ST7789V2 1.14" 240x135 LCD (uses SPI2 when `spi` feature is enabled).
@@ -195,10 +203,10 @@ async fn run_keyboard(keyboard_peripherals: KeyboardPeripherals, i2c: pins::I2c0
     }
 }
 
-const WIDTH: u16 = 240;
-const HEIGHT: u16 = 135;
+const WIDTH: usize = 240;
+const HEIGHT: usize = 135;
 const PIXEL_SIZE: usize = 2; // RGB565 = 2 bytes per pixel
-const FRAME_SIZE: usize = (WIDTH as usize) * (HEIGHT as usize) * PIXEL_SIZE;
+const FRAME_SIZE: usize = WIDTH * HEIGHT * PIXEL_SIZE;
 
 static FRAME_BUFFER: StaticCell<[u8; FRAME_SIZE]> = StaticCell::new();
 
@@ -229,7 +237,7 @@ async fn run_lcd(peripherals: DisplayPeripherals) -> Result<!, AnyErr> {
     let mut delay = ariel_os::reexports::embassy_time::Delay;
     let mut display = Builder::new(ST7789, di)
         .reset_pin(rst)
-        .display_size(HEIGHT, WIDTH)
+        .display_size(HEIGHT as u16, WIDTH as u16)
         .display_offset(52, 40)
         .orientation(Orientation {
             rotation: Rotation::Deg90,
@@ -242,14 +250,21 @@ async fn run_lcd(peripherals: DisplayPeripherals) -> Result<!, AnyErr> {
     let frame_buffer = FRAME_BUFFER.init_with(|| [0; FRAME_SIZE]);
     // Create a framebuffer for drawing
     let mut raw_fb =
-        RawFrameBuf::<Rgb565, _>::new(frame_buffer.as_mut_slice(), WIDTH.into(), HEIGHT.into());
+        RawFrameBuf::<Rgb565, _>::new(frame_buffer.as_mut_slice(), WIDTH, HEIGHT);
     // Clear the framebuffer to black
     raw_fb.clear(Rgb565::BLUE)?;
     display
-        .show_raw_data(0, 0, WIDTH, HEIGHT, frame_buffer)
+        .show_raw_data(0, 0, WIDTH as u16, HEIGHT as u16, frame_buffer)
         .await?;
     bl.set_high();
+    let mut term = TestTerminal::<GRID_SIZE>::new();
+    let mut state_machine = Parser::new();
+    state_machine.advance(&mut term, "Hello World!".as_bytes());
+    let mut time: usize = 0;
     loop {
+        state_machine.advance(&mut term, heapless::format!(20; "{}", time).unwrap().as_bytes());
+        term.render(&mut display).await;
+        time += 1;
         Timer::after(Duration::from_secs(1)).await;
     }
 }
