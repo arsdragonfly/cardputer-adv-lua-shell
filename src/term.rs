@@ -3,7 +3,7 @@ use ariel_os::{
     log::{error, info},
 };
 use embedded_graphics::{
-    mono_font::{MonoTextStyle, ascii::FONT_6X10},
+    mono_font::{MonoTextStyle},
     pixelcolor::Rgb565,
     prelude::*,
     text::{Baseline, Text},
@@ -12,6 +12,7 @@ use embedded_hal::digital::OutputPin;
 use heapless::String;
 use lcd_async::{Display, interface, models::Model, raw_framebuf::{RawBufferBackendMut, RawFrameBuf}};
 use vte::*;
+use crate::font::{FontFamily, font_lookup};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid<const COLS: usize, const ROWS: usize> {
@@ -43,6 +44,7 @@ pub struct TestTerminal<const COLS: usize, const ROWS: usize, const FONTW: usize
 }
 
 impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> TestTerminal<COLS, ROWS, FONTW, FONTH> {
+    const FONT_FAMILY: FontFamily = font_lookup(FONTW, FONTH).unwrap();
     pub fn new() -> TestTerminal<COLS, ROWS, FONTW, FONTH> {
         let line_frame_buffer = OwnedLineFrameBuffer([[[[0; 2]; FONTW]; COLS]; FONTH]);
         let line_frame_buffer = RawFrameBuf::new(line_frame_buffer, COLS * FONTW, FONTH);
@@ -63,7 +65,7 @@ impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usiz
         MODEL: Model,
         RST: OutputPin,
     {
-        let style = MonoTextStyle::new(&FONT_6X10, Rgb565::WHITE);
+        let style = MonoTextStyle::new(Self::FONT_FAMILY.regular, Rgb565::WHITE);
         for i in 0..ROWS {
             self.line_frame_buffer.clear(Rgb565::BLACK);
             // remap to avoid NUL displaying as ?

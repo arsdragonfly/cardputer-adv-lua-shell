@@ -14,6 +14,7 @@ lcd-async = "0.1.3"
 tca8418-rs = { git = "https://github.com/northernpaws/tca8418-rs", rev = "b82e09634c34b9200b341c012929cfae8ca7dbb7", default-features = false }
 vte = {version = "0.15.0", default-features = false }
 heapless = "0.9.4"
+embedded-graphics-unicodefonts = "0.2.0"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = [

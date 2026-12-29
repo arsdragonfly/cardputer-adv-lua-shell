@@ -36,6 +36,7 @@ use crate::term::{
 use vte::{Params, Parser, Perform};
 
 mod term;
+mod font;
 
 // ST7789V2 1.14" 240x135 LCD (uses SPI2 when `spi` feature is enabled).
 // Note: `bl_and_rgb_pwr` (GPIO38) also enables power to the Stamp-S3A WS2812 RGB LED.

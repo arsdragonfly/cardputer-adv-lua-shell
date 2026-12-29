@@ -488,6 +488,7 @@ dependencies = [
  "ariel-os-boards",
  "embassy-sync 0.8.0",
  "embedded-graphics",
+ "embedded-graphics-unicodefonts",
  "embedded-hal 1.0.0",
  "esp-hal",
  "heapless 0.9.4",
@@ -1181,6 +1182,15 @@ checksum = "95743bef3ff70fcba3930246c4e6872882bbea0dcc6da2ca860112e0cd4bd09f"
 dependencies = [
  "az",
  "byteorder",
+]
+
+[[package]]
+name = "embedded-graphics-unicodefonts"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a82ef1580d1bff3e89bd3e68069acb24910b66001aaab1738ce9de8d03d2ab1e"
+dependencies = [
+ "embedded-graphics",
 ]
 
 [[package]]
