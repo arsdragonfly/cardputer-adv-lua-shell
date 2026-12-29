@@ -1,18 +1,22 @@
+use crate::font::{FontFamily, font_lookup};
 use ariel_os::{
     cell::StaticCell,
     log::{error, info},
 };
 use embedded_graphics::{
-    mono_font::{MonoTextStyle},
+    mono_font::MonoTextStyle,
     pixelcolor::Rgb565,
     prelude::*,
     text::{Baseline, Text},
 };
 use embedded_hal::digital::OutputPin;
 use heapless::String;
-use lcd_async::{Display, interface, models::Model, raw_framebuf::{RawBufferBackendMut, RawFrameBuf}};
+use lcd_async::{
+    Display, interface,
+    models::Model,
+    raw_framebuf::{RawBufferBackendMut, RawFrameBuf},
+};
 use vte::*;
-use crate::font::{FontFamily, font_lookup};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid<const COLS: usize, const ROWS: usize> {
@@ -21,11 +25,18 @@ pub struct Grid<const COLS: usize, const ROWS: usize> {
     flags: [[u8; COLS]; ROWS],
 }
 
-struct OwnedLineFrameBuffer<const COLS: usize, const FONTW: usize, const FONTH: usize>([[[[u8; 2]; FONTW]; COLS]; FONTH]);
+struct OwnedLineFrameBuffer<const COLS: usize, const FONTW: usize, const FONTH: usize>(
+    [[[[u8; 2]; FONTW]; COLS]; FONTH],
+);
 
-impl<const COLS: usize, const FONTW: usize, const FONTH: usize> RawBufferBackendMut for OwnedLineFrameBuffer<COLS, FONTW, FONTH> {
+impl<const COLS: usize, const FONTW: usize, const FONTH: usize> RawBufferBackendMut
+    for OwnedLineFrameBuffer<COLS, FONTW, FONTH>
+{
     fn as_mut_u8_slice(&mut self) -> &mut [u8] {
-        self.0.as_flattened_mut().as_flattened_mut().as_flattened_mut()
+        self.0
+            .as_flattened_mut()
+            .as_flattened_mut()
+            .as_flattened_mut()
     }
 
     fn as_u8_slice(&self) -> &[u8] {
@@ -37,7 +48,12 @@ impl<const COLS: usize, const FONTW: usize, const FONTH: usize> RawBufferBackend
     }
 }
 
-pub struct TestTerminal<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> {
+pub struct TestTerminal<
+    const COLS: usize,
+    const ROWS: usize,
+    const FONTW: usize,
+    const FONTH: usize,
+> {
     grid: Grid<COLS, ROWS>,
     nrows_visible: usize,
     row_view_begin: usize,
@@ -49,7 +65,9 @@ pub struct TestTerminal<const COLS: usize, const ROWS: usize, const FONTW: usize
     line_frame_buffer: RawFrameBuf<Rgb565, OwnedLineFrameBuffer<COLS, FONTW, FONTH>>,
 }
 
-impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> TestTerminal<COLS, ROWS, FONTW, FONTH> {
+impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize>
+    TestTerminal<COLS, ROWS, FONTW, FONTH>
+{
     const FONT_FAMILY: FontFamily = font_lookup(FONTW, FONTH).unwrap();
     pub fn new(nrows_visible: usize) -> TestTerminal<COLS, ROWS, FONTW, FONTH> {
         let line_frame_buffer = OwnedLineFrameBuffer([[[[0; 2]; FONTW]; COLS]; FONTH]);
@@ -90,7 +108,11 @@ impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usiz
     }
 
     fn advance_row(&mut self) {
-        if (self.row_last_content as isize - self.row_view_begin as isize).rem_euclid(self.nrows_visible as isize) as usize + 1 == self.nrows_visible {
+        if (self.row_last_content as isize - self.row_view_begin as isize)
+            .rem_euclid(self.nrows_visible as isize) as usize
+            + 1
+            == self.nrows_visible
+        {
             self.set_view_begin(self.next_row(self.row_view_begin));
         }
         self.row_last_content = self.next_row(self.row_last_content);
@@ -109,15 +131,20 @@ impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usiz
             let index = (self.row_render_begin + i).rem_euclid(ROWS);
             self.line_frame_buffer.clear(Rgb565::BLACK);
             if !beyond_content_end {
-            // remap to avoid NUL displaying as ?
-            let mut remapped: [u16; COLS] = [' ' as u16; COLS];
+                // remap to avoid NUL displaying as ?
+                let mut remapped: [u16; COLS] = [0; COLS];
                 for j in 0..COLS {
                     let c = self.grid.ch[index][j];
                     remapped[j] = if c == 0 { ' ' as u16 } else { c };
-                    let s = heapless::String::<4>::from_utf16(&remapped[j..j+1]).unwrap();
-                    Text::with_baseline(s.as_str(), Point::new((j * FONTW) as i32, 0), style, Baseline::Top)
-                        .draw(&mut self.line_frame_buffer)
-                        .unwrap();
+                    let s = heapless::String::<4>::from_utf16(&remapped[j..j + 1]).unwrap();
+                    Text::with_baseline(
+                        s.as_str(),
+                        Point::new((j * FONTW) as i32, 0),
+                        style,
+                        Baseline::Top,
+                    )
+                    .draw(&mut self.line_frame_buffer)
+                    .unwrap();
                 }
             }
             display
@@ -137,20 +164,47 @@ impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usiz
     }
 }
 
-impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> Perform for TestTerminal<COLS, ROWS, FONTW, FONTH> {
+impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> Perform
+    for TestTerminal<COLS, ROWS, FONTW, FONTH>
+{
     fn print(&mut self, c: char) {
         let i = (self.row_view_begin + self.cursor_x).rem_euclid(ROWS);
-        self.grid.ch[i][self.cursor_y] = u16::try_from(c).unwrap_or(char::REPLACEMENT_CHARACTER as u16);
+        self.grid.ch[i][self.cursor_y] =
+            u16::try_from(c).unwrap_or(char::REPLACEMENT_CHARACTER as u16);
         if self.cursor_y + 1 == COLS {
             self.advance_row();
             self.cursor_y = 0;
-            self.cursor_x = (self.row_last_content as isize - self.row_view_begin as isize).rem_euclid(self.nrows_visible as isize) as usize;
+            self.cursor_x = (self.row_last_content as isize - self.row_view_begin as isize)
+                .rem_euclid(self.nrows_visible as isize) as usize;
         } else {
             self.cursor_y += 1;
         }
     }
 
-    fn execute(&mut self, _byte: u8) {}
+    fn execute(&mut self, byte: u8) {
+        match byte {
+            0x08 => {
+                // BS
+                self.cursor_y = self.cursor_y.saturating_sub(1);
+            }
+            0x0A => {
+                // LF
+                if (self.row_view_begin + self.cursor_x).rem_euclid(ROWS) == self.row_last_content {
+                    self.advance_row();
+                }
+                if self.cursor_x + 1 != self.nrows_visible {
+                    self.cursor_x += 1;
+                }
+            }
+            0x0D => {
+                // CR
+                self.cursor_y = 0;
+            }
+            _ => {
+                info!("Unhandled control byte: {:x}", byte);
+            }
+        }
+    }
 
     fn hook(&mut self, _params: &Params, _intermediates: &[u8], _ignore: bool, _action: char) {}
 

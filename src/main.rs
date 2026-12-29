@@ -261,10 +261,10 @@ async fn run_lcd(peripherals: DisplayPeripherals) -> Result<!, AnyErr> {
     state_machine.advance(&mut term, "Hello World!".as_bytes());
     let mut time: usize = 0;
     loop {
-        state_machine.advance(&mut term, heapless::format!(20; "{}", time).unwrap().as_bytes());
+        state_machine.advance(&mut term, heapless::format!(20; "{}\x08\x0A", time).unwrap().as_bytes());
         term.render(&mut display).await;
         time += 1;
-        Timer::after(Duration::from_millis(50)).await;
+        Timer::after(Duration::from_millis(1000)).await;
     }
 }
 
