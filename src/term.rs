@@ -40,12 +40,13 @@ impl<const COLS: usize, const FONTW: usize, const FONTH: usize> RawBufferBackend
 pub struct TestTerminal<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> {
     grid: Grid<COLS, ROWS>,
     index: usize,
+    nrows_visible: usize,
     line_frame_buffer: RawFrameBuf<Rgb565, OwnedLineFrameBuffer<COLS, FONTW, FONTH>>,
 }
 
 impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usize> TestTerminal<COLS, ROWS, FONTW, FONTH> {
     const FONT_FAMILY: FontFamily = font_lookup(FONTW, FONTH).unwrap();
-    pub fn new() -> TestTerminal<COLS, ROWS, FONTW, FONTH> {
+    pub fn new(nrows_visible: usize) -> TestTerminal<COLS, ROWS, FONTW, FONTH> {
         let line_frame_buffer = OwnedLineFrameBuffer([[[[0; 2]; FONTW]; COLS]; FONTH]);
         let line_frame_buffer = RawFrameBuf::new(line_frame_buffer, COLS * FONTW, FONTH);
         TestTerminal {
@@ -55,6 +56,7 @@ impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usiz
                 flags: [[0; COLS]; ROWS],
             },
             index: 0,
+            nrows_visible,
             line_frame_buffer,
         }
     }
@@ -66,7 +68,8 @@ impl<const COLS: usize, const ROWS: usize, const FONTW: usize, const FONTH: usiz
         RST: OutputPin,
     {
         let style = MonoTextStyle::new(Self::FONT_FAMILY.regular, Rgb565::WHITE);
-        for i in 0..ROWS {
+        for i in 0..self.nrows_visible {
+            let i = i % ROWS;
             self.line_frame_buffer.clear(Rgb565::BLACK);
             // remap to avoid NUL displaying as ?
             let mut remapped: [u16; COLS] = [0; COLS];
