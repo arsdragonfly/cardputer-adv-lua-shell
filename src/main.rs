@@ -264,7 +264,7 @@ async fn run_lcd(peripherals: DisplayPeripherals) -> Result<!, AnyErr> {
         state_machine.advance(&mut term, heapless::format!(20; "{}", time).unwrap().as_bytes());
         term.render(&mut display).await;
         time += 1;
-        Timer::after(Duration::from_secs(1)).await;
+        Timer::after(Duration::from_millis(50)).await;
     }
 }
 
